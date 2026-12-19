@@ -1,10 +1,20 @@
 #!/usr/bin/env python3
 """Standalone GTK3 + VTE terminal launcher for Google Antigravity CLI."""
 
+import argparse
 import os
+import shutil
 from pathlib import Path
 
-import gi
+# Keep KDE taskbar icon matching reliable on XWayland/X11 when user didn't override GDK_BACKEND.
+if (
+    "GDK_BACKEND" not in os.environ
+    and "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
+    and os.environ.get("DISPLAY")
+):
+    os.environ["GDK_BACKEND"] = "x11"
+
+import gi  # noqa: E402
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
@@ -13,8 +23,16 @@ from gi.repository import Gdk, GLib, Gtk, Pango, Vte  # noqa: E402
 
 APP_ID = "dev.local.AntigravityCLI"
 APP_TITLE = "Google Antigravity CLI"
-WORKDIR = "/var/home/antigravity"
-ICON_PATH = Path.home() / ".local" / "share" / "icons" / "ayg-icon.png"
+ICON_PATH = (
+    Path.home()
+    / ".local"
+    / "share"
+    / "icons"
+    / "hicolor"
+    / "scalable"
+    / "apps"
+    / f"{APP_ID}.svg"
+)
 
 BREEZE_DARK_PALETTE = [
     "#232627", "#ed1515", "#11d116", "#f67400",
@@ -30,8 +48,26 @@ def rgba(hex_color: str) -> Gdk.RGBA:
     return c
 
 
+def resolve_workdir(cli_workdir: str | None) -> str:
+    for candidate in (cli_workdir, os.environ.get("ANTIGRAVITY_WORKDIR")):
+        if candidate:
+            expanded = os.path.expanduser(candidate)
+            if os.path.isdir(expanded):
+                return expanded
+    return str(Path.home())
+
+
+def resolve_shell_argv() -> list[str]:
+    shell = os.environ.get("SHELL") or shutil.which("bash") or "/bin/sh"
+    cmd = os.environ.get("ANTIGRAVITY_CMD", "agy")
+    shell_name = os.path.basename(shell)
+    if shell_name in ("bash", "zsh", "fish"):
+        return [shell, "-lic", cmd]
+    return [shell, "-lc", cmd]
+
+
 class AntigravityCLIWindow(Gtk.ApplicationWindow):
-    def __init__(self, app: Gtk.Application) -> None:
+    def __init__(self, app: Gtk.Application, workdir: str) -> None:
         super().__init__(application=app, title=APP_TITLE)
         self.set_default_size(1080, 680)
         self.set_wmclass(APP_ID, APP_ID)
@@ -40,9 +76,13 @@ class AntigravityCLIWindow(Gtk.ApplicationWindow):
             try:
                 self.set_icon_from_file(str(ICON_PATH))
             except GLib.Error:
-                self.set_icon_name("ayg-icon")
+                self.set_icon_name(APP_ID)
         else:
-            self.set_icon_name("ayg-icon")
+            icon_theme = Gtk.IconTheme.get_default()
+            if icon_theme and icon_theme.has_icon(APP_ID):
+                self.set_icon_name(APP_ID)
+            else:
+                self.set_icon_name("utilities-terminal")
 
         self.term = Vte.Terminal()
         self.term.set_scrollback_lines(10000)
@@ -63,11 +103,10 @@ class AntigravityCLIWindow(Gtk.ApplicationWindow):
         self.term.connect("key-press-event", self.on_key_press)
         self.term.connect("button-press-event", self.on_button_press)
 
-        workdir = WORKDIR if os.path.isdir(WORKDIR) else str(Path.home())
         self.term.spawn_async(
             Vte.PtyFlags.DEFAULT,
             workdir,
-            ["/bin/bash", "-lic", "agy"],
+            resolve_shell_argv(),
             None,
             GLib.SpawnFlags.DEFAULT,
             None,
@@ -121,16 +160,29 @@ class AntigravityCLIWindow(Gtk.ApplicationWindow):
 
 
 class AntigravityCLIApp(Gtk.Application):
-    def __init__(self) -> None:
+    def __init__(self, workdir: str) -> None:
         super().__init__(application_id=APP_ID)
+        self.workdir = workdir
 
     def do_activate(self) -> None:
         win = self.get_active_window()
         if not win:
-            win = AntigravityCLIWindow(self)
+            win = AntigravityCLIWindow(self, self.workdir)
         win.present()
 
 
+def main() -> int:
+    parser = argparse.ArgumentParser(description=APP_TITLE)
+    parser.add_argument(
+        "--workdir",
+        help="Working directory to launch the CLI in (overrides ANTIGRAVITY_WORKDIR).",
+    )
+    args, remaining = parser.parse_known_args()
+
+    workdir = resolve_workdir(args.workdir)
+    app = AntigravityCLIApp(workdir)
+    return app.run(remaining)
+
+
 if __name__ == "__main__":
-    app = AntigravityCLIApp()
-    raise SystemExit(app.run(None))
+    raise SystemExit(main())

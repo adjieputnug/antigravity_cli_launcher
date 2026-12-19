@@ -2,39 +2,91 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_ID="dev.local.AntigravityCLI"
 BIN_DIR="${HOME}/.local/bin"
 APPS_DIR="${HOME}/.local/share/applications"
+ICON_DIR="${HOME}/.local/share/icons/hicolor/scalable/apps"
+ICON_FILE="${ICON_DIR}/${APP_ID}.svg"
+DESKTOP_FILE="${APPS_DIR}/${APP_ID}.desktop"
 
 usage() {
   cat <<EOF
 Usage: $0 [--install | --uninstall]
-  --install     Install antigravity-cli-app to ~/.local/bin and Start Menu (default)
-  --uninstall   Remove antigravity-cli-app binary and Start Menu entry
+  --install     Install antigravity-cli-app to ~/.local/bin, icon, and application menu (default)
+  --uninstall   Remove antigravity-cli-app binary, icon, and application menu entry
 EOF
 }
 
-do_install() {
-  mkdir -p "$BIN_DIR" "$APPS_DIR"
-  install -m 755 "${SCRIPT_DIR}/src/antigravity-cli-app" "${BIN_DIR}/antigravity-cli-app"
+print_dep_instructions() {
+  cat <<EOF
+Missing required dependencies: python3 with PyGObject (Gtk 3.0, Gdk 3.0, Vte 2.91).
 
-  sed "s|^Exec=env GDK_BACKEND=x11 antigravity-cli-app$|Exec=env GDK_BACKEND=x11 ${BIN_DIR}/antigravity-cli-app|" \
-    "${SCRIPT_DIR}/desktop/dev.local.AntigravityCLI.desktop" > "${APPS_DIR}/dev.local.AntigravityCLI.desktop"
-  chmod 644 "${APPS_DIR}/dev.local.AntigravityCLI.desktop"
+Install them for your Linux distribution:
+  Debian / Ubuntu / Linux Mint / Pop!_OS:
+    sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-vte-2.91
 
-  # Remove legacy Konsole-based shortcut and profile if present
-  rm -f "${APPS_DIR}/antigravity-cli.desktop"
-  rm -f "${HOME}/.local/share/konsole/AntigravityCLI.profile"
+  Fedora / RHEL / Bazzite / Silverblue:
+    sudo dnf install python3-gobject gtk3 vte291
 
+  Arch Linux / Manjaro / EndeavourOS:
+    sudo pacman -S python-gobject gtk3 vte3
+
+  openSUSE:
+    sudo zypper install python3-gobject typelib-1_0-Gtk-3_0 typelib-1_0-Vte-2_91
+EOF
+}
+
+check_deps() {
+  if ! command -v python3 >/dev/null 2>&1; then
+    print_dep_instructions >&2
+    exit 1
+  fi
+
+  if ! python3 - <<'PY' >/dev/null 2>&1
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("Vte", "2.91")
+from gi.repository import Gdk, Gtk, Vte  # noqa: F401
+PY
+  then
+    print_dep_instructions >&2
+    exit 1
+  fi
+
+  if ! command -v agy >/dev/null 2>&1; then
+    echo "Warning: 'agy' was not found in PATH. Install Google Antigravity CLI or set ANTIGRAVITY_CMD before launching." >&2
+  fi
+}
+
+refresh_caches() {
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS_DIR" 2>/dev/null || true
+  command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t "${HOME}/.local/share/icons/hicolor" 2>/dev/null || true
   command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental 2>/dev/null || true
+  command -v kbuildsycoca5 >/dev/null 2>&1 && kbuildsycoca5 --noincremental 2>/dev/null || true
+}
 
-  echo "Installed Google Antigravity CLI launcher to ${BIN_DIR}/antigravity-cli-app and Start Menu."
+do_install() {
+  check_deps
+  mkdir -p "$BIN_DIR" "$APPS_DIR" "$ICON_DIR"
+
+  install -m 755 "${SCRIPT_DIR}/src/antigravity-cli-app" "${BIN_DIR}/antigravity-cli-app"
+  install -m 644 "${SCRIPT_DIR}/assets/${APP_ID}.svg" "$ICON_FILE"
+
+  sed "s|^Exec=antigravity-cli-app$|Exec=${BIN_DIR}/antigravity-cli-app|" \
+    "${SCRIPT_DIR}/desktop/${APP_ID}.desktop" > "$DESKTOP_FILE"
+  chmod 644 "$DESKTOP_FILE"
+
+  refresh_caches
+  echo "Installed Google Antigravity CLI launcher:"
+  echo "  Binary:  ${BIN_DIR}/antigravity-cli-app"
+  echo "  Icon:    ${ICON_FILE}"
+  echo "  Desktop: ${DESKTOP_FILE}"
 }
 
 do_uninstall() {
-  rm -f "${BIN_DIR}/antigravity-cli-app" "${APPS_DIR}/dev.local.AntigravityCLI.desktop"
-  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS_DIR" 2>/dev/null || true
-  command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental 2>/dev/null || true
+  rm -f "${BIN_DIR}/antigravity-cli-app" "$ICON_FILE" "$DESKTOP_FILE"
+  refresh_caches
   echo "Uninstalled Google Antigravity CLI launcher."
 }
 

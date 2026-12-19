@@ -3,9 +3,9 @@ Type=Application
 Version=1.0
 Name=Google Antigravity CLI
 Comment=Launch Google Antigravity CLI in a dedicated terminal window
-Exec=env GDK_BACKEND=x11 antigravity-cli-app
-Icon=ayg-icon
+Exec=antigravity-cli-app
+Icon=dev.local.AntigravityCLI
 StartupWMClass=dev.local.AntigravityCLI
 StartupNotify=true
 Terminal=false
-Categories=Development;
+Categories=Development;System;TerminalEmulator;
