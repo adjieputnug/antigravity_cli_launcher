@@ -11,7 +11,8 @@ It runs `agy` inside its own dedicated window (`dev.local.AntigravityCLI`) with 
 - Automatically uses X11 backend (`GDK_BACKEND=x11`) on KDE Plasma when `DISPLAY` is available for reliable taskbar icon matching, while keeping native Wayland/X11 behavior on other desktop environments.
 - Detects the user's login shell (`$SHELL`, falling back to `bash` or `/bin/sh`).
 - Breeze Dark color palette with `Monospace 11` font and 10,000-line scrollback.
-- Keyboard shortcuts: `Ctrl+Shift+C` (Copy), `Ctrl+Shift+V` (Paste), `Ctrl++` / `Ctrl+-` / `Ctrl+0` (Zoom).
+- Multi-window / multi-instance support: launch as many independent sessions as you need from your app menu, CLI, or `Ctrl+Shift+N`.
+- Keyboard shortcuts: `Ctrl+Shift+N` (New Window), `Ctrl+Shift+C` (Copy), `Ctrl+Shift+V` (Paste), `Ctrl++` / `Ctrl+-` / `Ctrl+0` (Zoom).
 - Right-click context menu for Copy/Paste.
 - Automatically closes when the CLI exits.
 

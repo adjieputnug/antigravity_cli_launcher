@@ -19,7 +19,7 @@ import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("Vte", "2.91")
-from gi.repository import Gdk, GLib, Gtk, Pango, Vte  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango, Vte  # noqa: E402
 
 APP_ID = "dev.local.AntigravityCLI"
 APP_TITLE = "Google Antigravity CLI"
@@ -69,6 +69,7 @@ def resolve_shell_argv() -> list[str]:
 class AntigravityCLIWindow(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application, workdir: str) -> None:
         super().__init__(application=app, title=APP_TITLE)
+        self.workdir = workdir
         self.set_default_size(1080, 680)
         self.set_wmclass(APP_ID, APP_ID)
 
@@ -126,6 +127,10 @@ class AntigravityCLIWindow(Gtk.ApplicationWindow):
         shift = bool(event.state & Gdk.ModifierType.SHIFT_MASK)
         key = Gdk.keyval_name(event.keyval)
 
+        if ctrl and shift and key in ("N", "n"):
+            win = AntigravityCLIWindow(self.get_application(), self.workdir)
+            win.present()
+            return True
         if ctrl and shift and key in ("C", "c"):
             term.copy_clipboard_format(Vte.Format.TEXT)
             return True
@@ -161,13 +166,11 @@ class AntigravityCLIWindow(Gtk.ApplicationWindow):
 
 class AntigravityCLIApp(Gtk.Application):
     def __init__(self, workdir: str) -> None:
-        super().__init__(application_id=APP_ID)
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
         self.workdir = workdir
 
     def do_activate(self) -> None:
-        win = self.get_active_window()
-        if not win:
-            win = AntigravityCLIWindow(self, self.workdir)
+        win = AntigravityCLIWindow(self, self.workdir)
         win.present()
 
 

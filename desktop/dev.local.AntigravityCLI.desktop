@@ -9,3 +9,8 @@ StartupWMClass=dev.local.AntigravityCLI
 StartupNotify=true
 Terminal=false
 Categories=Development;System;TerminalEmulator;
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=antigravity-cli-app
