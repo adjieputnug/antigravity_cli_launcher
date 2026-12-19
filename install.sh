@@ -17,7 +17,7 @@ do_install() {
   mkdir -p "$BIN_DIR" "$APPS_DIR"
   install -m 755 "${SCRIPT_DIR}/src/antigravity-cli-app" "${BIN_DIR}/antigravity-cli-app"
 
-  sed "s|^Exec=antigravity-cli-app$|Exec=${BIN_DIR}/antigravity-cli-app|" \
+  sed "s|^Exec=env GDK_BACKEND=x11 antigravity-cli-app$|Exec=env GDK_BACKEND=x11 ${BIN_DIR}/antigravity-cli-app|" \
     "${SCRIPT_DIR}/desktop/dev.local.AntigravityCLI.desktop" > "${APPS_DIR}/dev.local.AntigravityCLI.desktop"
   chmod 644 "${APPS_DIR}/dev.local.AntigravityCLI.desktop"
 
