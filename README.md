@@ -17,30 +17,45 @@ It runs `agy` inside its own dedicated window (`dev.local.AntigravityCLI`) with 
 
 ## Requirements
 
-- Python 3 with PyGObject (`Gtk 3.0`, `Gdk 3.0`, `Vte 2.91`)
-- `agy` CLI installed in `PATH` (or customized via `ANTIGRAVITY_CMD`)
+- Python 3 with PyGObject (`Gtk 3.0`, `Gdk 3.0`, `Vte 2.91`) — **installed automatically** by `./install.sh --install` if missing (it will prompt for `sudo` only when needed).
+- `agy` CLI installed in `PATH` (or customized via `ANTIGRAVITY_CMD`).
 
-Install dependencies for your distribution:
+Supported package managers for automatic dependency installation: `rpm-ostree` (Bazzite / Silverblue / Kinoite), `apt-get` (Debian / Ubuntu / Mint / Pop!_OS), `dnf` (Fedora / RHEL / Nobara), `pacman` (Arch / Manjaro / EndeavourOS / CachyOS), `zypper` (openSUSE), `apk` (Alpine), and `xbps-install` (Void).
+
+<details>
+<summary>Manual dependency installation (optional reference)</summary>
 
 **Debian / Ubuntu / Linux Mint / Pop!_OS:**
 ```bash
-sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-vte-2.91
+sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-vte-2.91
 ```
 
-**Fedora / RHEL / Bazzite / Silverblue:**
+**Fedora / RHEL / Nobara / Bazzite / Silverblue:**
 ```bash
-sudo dnf install python3-gobject gtk3 vte291
+sudo dnf install python3 python3-gobject gtk3 vte291
 ```
 
-**Arch Linux / Manjaro / EndeavourOS:**
+**Arch Linux / Manjaro / EndeavourOS / CachyOS:**
 ```bash
-sudo pacman -S python-gobject gtk3 vte3
+sudo pacman -S python python-gobject gtk3 vte3
 ```
 
 **openSUSE:**
 ```bash
-sudo zypper install python3-gobject typelib-1_0-Gtk-3_0 typelib-1_0-Vte-2_91
+sudo zypper install python3 python3-gobject typelib-1_0-Gtk-3_0 typelib-1_0-Vte-2_91
 ```
+
+**Alpine Linux:**
+```bash
+sudo apk add python3 py3-gobject3 gtk+3.0 vte3
+```
+
+**Void Linux:**
+```bash
+sudo xbps-install -Sy python3 python3-gobject gtk+3 vte3
+```
+
+</details>
 
 ## Installation
 

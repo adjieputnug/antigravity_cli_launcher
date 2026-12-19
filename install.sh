@@ -19,39 +19,90 @@ EOF
 
 print_dep_instructions() {
   cat <<EOF
-Missing required dependencies: python3 with PyGObject (Gtk 3.0, Gdk 3.0, Vte 2.91).
+Could not automatically install required dependencies: python3 with PyGObject (Gtk 3.0, Gdk 3.0, Vte 2.91).
 
-Install them for your Linux distribution:
+Install them manually for your Linux distribution:
   Debian / Ubuntu / Linux Mint / Pop!_OS:
-    sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-vte-2.91
+    sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-vte-2.91
 
-  Fedora / RHEL / Bazzite / Silverblue:
-    sudo dnf install python3-gobject gtk3 vte291
+  Fedora / RHEL / Nobara / Bazzite / Silverblue:
+    sudo dnf install python3 python3-gobject gtk3 vte291
 
-  Arch Linux / Manjaro / EndeavourOS:
-    sudo pacman -S python-gobject gtk3 vte3
+  Arch Linux / Manjaro / EndeavourOS / CachyOS:
+    sudo pacman -S python python-gobject gtk3 vte3
 
   openSUSE:
-    sudo zypper install python3-gobject typelib-1_0-Gtk-3_0 typelib-1_0-Vte-2_91
+    sudo zypper install python3 python3-gobject typelib-1_0-Gtk-3_0 typelib-1_0-Vte-2_91
+
+  Alpine Linux:
+    sudo apk add python3 py3-gobject3 gtk+3.0 vte3
+
+  Void Linux:
+    sudo xbps-install -Sy python3 python3-gobject gtk+3 vte3
 EOF
 }
 
-check_deps() {
-  if ! command -v python3 >/dev/null 2>&1; then
-    print_dep_instructions >&2
-    exit 1
-  fi
-
-  if ! python3 - <<'PY' >/dev/null 2>&1
+has_deps() {
+  command -v python3 >/dev/null 2>&1 || return 1
+  python3 - <<'PY' >/dev/null 2>&1
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("Vte", "2.91")
 from gi.repository import Gdk, Gtk, Vte  # noqa: F401
 PY
-  then
+}
+
+install_deps() {
+  local sudo_cmd=""
+  if [[ "${EUID}" -ne 0 ]]; then
+    if command -v sudo >/dev/null 2>&1; then
+      sudo_cmd="sudo"
+    else
+      echo "Error: missing dependencies and 'sudo' is not available. Please re-run as root." >&2
+      print_dep_instructions >&2
+      exit 1
+    fi
+  fi
+
+  echo "Installing required dependencies (python3, PyGObject, GTK 3, VTE 2.91)..."
+
+  if [[ -f /run/ostree-booted ]] && command -v rpm-ostree >/dev/null 2>&1; then
+    if ! ${sudo_cmd} rpm-ostree install --idempotent --apply-live python3-gobject gtk3 vte291; then
+      echo "Live apply failed; staging packages with rpm-ostree for next reboot..." >&2
+      ${sudo_cmd} rpm-ostree install --idempotent python3-gobject gtk3 vte291
+    fi
+  elif command -v apt-get >/dev/null 2>&1; then
+    ${sudo_cmd} apt-get update
+    ${sudo_cmd} apt-get install -y python3 python3-gi gir1.2-gtk-3.0 gir1.2-vte-2.91
+  elif command -v dnf >/dev/null 2>&1; then
+    ${sudo_cmd} dnf install -y python3 python3-gobject gtk3 vte291
+  elif command -v pacman >/dev/null 2>&1; then
+    ${sudo_cmd} pacman -Sy --noconfirm --needed python python-gobject gtk3 vte3
+  elif command -v zypper >/dev/null 2>&1; then
+    ${sudo_cmd} zypper --non-interactive install python3 python3-gobject typelib-1_0-Gtk-3_0 typelib-1_0-Vte-2_91
+  elif command -v apk >/dev/null 2>&1; then
+    ${sudo_cmd} apk add python3 py3-gobject3 gtk+3.0 vte3
+  elif command -v xbps-install >/dev/null 2>&1; then
+    ${sudo_cmd} xbps-install -Sy python3 python3-gobject gtk+3 vte3
+  else
     print_dep_instructions >&2
     exit 1
+  fi
+}
+
+check_deps() {
+  if ! has_deps; then
+    install_deps
+    if ! has_deps; then
+      if [[ -f /run/ostree-booted ]]; then
+        echo "Error: dependencies were staged via rpm-ostree. Please reboot and re-run ./install.sh --install." >&2
+      else
+        echo "Error: dependencies are still missing after automatic installation." >&2
+        print_dep_instructions >&2
+      fi
+      exit 1
+    fi
   fi
 
   if ! command -v agy >/dev/null 2>&1; then
