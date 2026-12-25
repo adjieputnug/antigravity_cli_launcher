@@ -1,0 +1,14 @@
+[package]
+name = "antigravity-cli-app"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+description = "Lightweight Rust GTK3+VTE terminal launcher for Google Antigravity CLI on Linux"
+
+[dependencies]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = 3

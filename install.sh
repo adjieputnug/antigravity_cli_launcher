@@ -12,45 +12,57 @@ DESKTOP_FILE="${APPS_DIR}/${APP_ID}.desktop"
 usage() {
   cat <<EOF
 Usage: $0 [--install | --uninstall]
-  --install     Install antigravity-cli-app to ~/.local/bin, icon, and application menu (default)
+  --install     Build and install antigravity-cli-app to ~/.local/bin, icon, and application menu (default)
   --uninstall   Remove antigravity-cli-app binary, icon, and application menu entry
 EOF
 }
 
 print_dep_instructions() {
   cat <<EOF
-Could not automatically install required dependencies: python3 with PyGObject (Gtk 3.0, Gdk 3.0, Vte 2.91).
+Could not automatically install required dependencies: Rust toolchain (cargo), GTK 3 runtime, and VTE 2.91 runtime.
 
 Install them manually for your Linux distribution:
   Debian / Ubuntu / Linux Mint / Pop!_OS:
-    sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-vte-2.91
+    sudo apt install cargo rustc libgtk-3-0 libvte-2.91-0
 
   Fedora / RHEL / Nobara / Bazzite / Silverblue:
-    sudo dnf install python3 python3-gobject gtk3 vte291
+    sudo dnf install cargo rust gtk3 vte291
 
   Arch Linux / Manjaro / EndeavourOS / CachyOS:
-    sudo pacman -S python python-gobject gtk3 vte3
+    sudo pacman -S rust gtk3 vte3
 
   openSUSE:
-    sudo zypper install python3 python3-gobject typelib-1_0-Gtk-3_0 typelib-1_0-Vte-2_91
+    sudo zypper install cargo rust libgtk-3-0 libvte-2_91-0
 
   Alpine Linux:
-    sudo apk add python3 py3-gobject3 gtk+3.0 vte3
+    sudo apk add cargo rust gtk+3.0 vte3
 
   Void Linux:
-    sudo xbps-install -Sy python3 python3-gobject gtk+3 vte3
+    sudo xbps-install -Sy cargo rust gtk+3 vte3
 EOF
 }
 
+has_shared_lib() {
+  local lib="$1"
+  if command -v ldconfig >/dev/null 2>&1; then
+    if ldconfig -p 2>/dev/null | grep -Fq "$lib"; then
+      return 0
+    fi
+  fi
+
+  local dir
+  for dir in /usr/lib64 /usr/lib /usr/lib/x86_64-linux-gnu /usr/lib/aarch64-linux-gnu /lib64 /lib; do
+    if [[ -e "${dir}/${lib}" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 has_deps() {
-  command -v python3 >/dev/null 2>&1 || return 1
-  python3 - <<'PY' >/dev/null 2>&1
-import gi
-gi.require_version("Gtk", "3.0")
-gi.require_version("Gdk", "3.0")
-gi.require_version("Vte", "2.91")
-from gi.repository import Gdk, Gtk, Vte  # noqa: F401
-PY
+  command -v cargo >/dev/null 2>&1 || return 1
+  has_shared_lib "libgtk-3.so.0" || return 1
+  has_shared_lib "libvte-2.91.so.0" || return 1
 }
 
 install_deps() {
@@ -65,26 +77,26 @@ install_deps() {
     fi
   fi
 
-  echo "Installing required dependencies (python3, PyGObject, GTK 3, VTE 2.91)..."
+  echo "Installing required dependencies (Rust/Cargo, GTK 3, VTE 2.91)..."
 
   if [[ -f /run/ostree-booted ]] && command -v rpm-ostree >/dev/null 2>&1; then
-    if ! ${sudo_cmd} rpm-ostree install --idempotent --apply-live python3-gobject gtk3 vte291; then
+    if ! ${sudo_cmd} rpm-ostree install --idempotent --apply-live cargo rust gtk3 vte291; then
       echo "Live apply failed; staging packages with rpm-ostree for next reboot..." >&2
-      ${sudo_cmd} rpm-ostree install --idempotent python3-gobject gtk3 vte291
+      ${sudo_cmd} rpm-ostree install --idempotent cargo rust gtk3 vte291
     fi
   elif command -v apt-get >/dev/null 2>&1; then
     ${sudo_cmd} apt-get update
-    ${sudo_cmd} apt-get install -y python3 python3-gi gir1.2-gtk-3.0 gir1.2-vte-2.91
+    ${sudo_cmd} apt-get install -y cargo rustc libgtk-3-0 libvte-2.91-0
   elif command -v dnf >/dev/null 2>&1; then
-    ${sudo_cmd} dnf install -y python3 python3-gobject gtk3 vte291
+    ${sudo_cmd} dnf install -y cargo rust gtk3 vte291
   elif command -v pacman >/dev/null 2>&1; then
-    ${sudo_cmd} pacman -Sy --noconfirm --needed python python-gobject gtk3 vte3
+    ${sudo_cmd} pacman -Sy --noconfirm --needed rust gtk3 vte3
   elif command -v zypper >/dev/null 2>&1; then
-    ${sudo_cmd} zypper --non-interactive install python3 python3-gobject typelib-1_0-Gtk-3_0 typelib-1_0-Vte-2_91
+    ${sudo_cmd} zypper --non-interactive install cargo rust libgtk-3-0 libvte-2_91-0
   elif command -v apk >/dev/null 2>&1; then
-    ${sudo_cmd} apk add python3 py3-gobject3 gtk+3.0 vte3
+    ${sudo_cmd} apk add cargo rust gtk+3.0 vte3
   elif command -v xbps-install >/dev/null 2>&1; then
-    ${sudo_cmd} xbps-install -Sy python3 python3-gobject gtk+3 vte3
+    ${sudo_cmd} xbps-install -Sy cargo rust gtk+3 vte3
   else
     print_dep_instructions >&2
     exit 1
@@ -121,7 +133,10 @@ do_install() {
   check_deps
   mkdir -p "$BIN_DIR" "$APPS_DIR" "$ICON_DIR"
 
-  install -m 755 "${SCRIPT_DIR}/src/antigravity-cli-app" "${BIN_DIR}/antigravity-cli-app"
+  echo "Building antigravity-cli-app (release)..."
+  cargo build --release --manifest-path "${SCRIPT_DIR}/Cargo.toml"
+
+  install -m 755 "${SCRIPT_DIR}/target/release/antigravity-cli-app" "${BIN_DIR}/antigravity-cli-app"
   install -m 644 "${SCRIPT_DIR}/assets/${APP_ID}.svg" "$ICON_FILE"
 
   sed "s|^Exec=antigravity-cli-app$|Exec=${BIN_DIR}/antigravity-cli-app|" \
